@@ -3,7 +3,7 @@ import numpy as np
 
 
 def log_returns(df):
-    returns = np.log(df.shift(1)/df)
+    returns = np.log(df/df.shift(1))
     return returns
 def simple_returns(df):
     simple = df.pct_change()

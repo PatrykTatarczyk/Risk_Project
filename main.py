@@ -1,12 +1,15 @@
 from src.data_loader import fetch_price_data
 from src.returns import log_returns,simple_returns
-from src.metrics import mean_log_return, std_log_return,skewness,kurtosis,sharpe_ratio,sortino_ratio,MDD,value_at_risk_historical,value_at_risk_parametrical,expected_shortfall
+from src.metrics import mean_log_return, std_log_return,skewness,kurtosis,sharpe_ratio,sortino_ratio,MDD,value_at_risk_historical,value_at_risk_parametrical,expected_shortfall,var_backtest
 from src.visualization import drawdown_plot,kde_plot,effective_frontier
 from src.portfolio import optimization,optimized_returns,monte_carlo_simulation
 import matplotlib.pyplot as plt
 import numpy as np
-
+import pandas as pd
+pd.set_option('display.max_columns', None)
+pd.set_option('display.width', 1000)
 plt.ioff()
+
 
 def main():
     tickers = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA']
@@ -21,7 +24,7 @@ def main():
     print(returns.head())
 
     print("---Simple Returns---")
-    simple_ret = simple_returns(prices)
+    simple_ret = simple_returns(prices).dropna()
     print(simple_ret.head())
 
     print("---Mean Log Returns---")
@@ -55,18 +58,22 @@ def main():
     drawdown_plt = drawdown_plot(prices)
 
     print("---Value at Risk Historical---")
-    historical_var = value_at_risk_historical(returns)
+    historical_var = value_at_risk_historical(simple_ret)
     print(historical_var)
 
     print("---Value at Risk Parametric---")
-    parametric_var = value_at_risk_parametrical(returns)
+    parametric_var = value_at_risk_parametrical(simple_ret)
     print(parametric_var)
 
     print("---Expected Shortfall--")
-    es = expected_shortfall(returns,historical_var)
+    es = expected_shortfall(simple_ret, historical_var)
     print(es)
 
-    kde = kde_plot(returns,parametric_var,es)
+    print("---Parametric VaR Backtest & Normality Test---")
+    backtest_results = var_backtest(simple_ret, parametric_var)
+    print(backtest_results)
+
+    kde = kde_plot(simple_ret, historical_var, es)
 
     print("---Optimized Portfolio Weights---")
     optimized = optimization(simple_ret)
@@ -74,8 +81,8 @@ def main():
 
     print("---Optimized Portfolio Returns---")
     optimized_return = optimized_returns(simple_ret,optimized)
-    print(f"optimized_return: {round(optimized_return,2)*100}%")
-    print(f"non_optimized_return: {round(optimized_returns(simple_ret,np.ones(5)/5) )* 100}%")
+    print(f"optimized_return: {optimized_return:.2%}")
+    print(f"non_optimized_return: {optimized_returns(simple_ret, np.ones(5)/5):.2%}")
 
 
     print("---Monte Carlo Simulation---")
@@ -83,6 +90,7 @@ def main():
     print(sim)
 
     eff_front = effective_frontier(sim)
+
 
 
 if __name__ == "__main__":

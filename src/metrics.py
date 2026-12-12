@@ -8,7 +8,7 @@ def mean_log_return(df):
     return df.groupby(df.index.year).mean()
 
 def std_log_return(df):
-    return df.groupby(df.index.year).mean()
+    return df.groupby(df.index.year).std()
 
 def skewness(df):
     return df.skew(numeric_only=True)
@@ -61,3 +61,22 @@ def portfolio_var_historical(returns_df, confidence_interval, weights):
     w = np.array(weights)
     portfolio_returns = returns_df @ w
     return portfolio_returns.quantile(1 - confidence_interval) * -1
+
+def var_backtest(returns_df: pd.DataFrame, var_series: pd.Series, confidence_interval: float = 0.95) -> pd.DataFrame:
+    p = 1 - confidence_interval
+    results = {}
+    for col in returns_df.columns:
+        r = returns_df[col].dropna()
+        n = len(r)
+        x = int(np.sum(r < -var_series[col]))
+        p_hat = x / n
+        if x == 0 or x == n:
+            p_val_kupiec = np.nan
+        else:
+            num = (1 - p)**(n - x) * (p**x)
+            den = (1 - p_hat)**(n - x) * (p_hat**x)
+            lr_pof = -2 * np.log(num / den)
+            p_val_kupiec = 1 - stats.chi2.cdf(lr_pof, df=1)
+        _, jb_pval = stats.jarque_bera(r)
+        results[col] = {"Expected Breach Rate": p,"Observed Breach Rate": p_hat,"Breaches": f"{x}/{n}","Kupiec p-value": p_val_kupiec,"Jarque-Bera p-value": jb_pval}
+    return pd.DataFrame(results).T
